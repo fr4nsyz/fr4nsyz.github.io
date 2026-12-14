@@ -3,6 +3,10 @@
       var cursorEl = document.getElementById('cursor');
       if (!gutter || !cursorEl) return;
 
+      // Mobile URL-bar show/hide fires resize, which made centerView() jump the page.
+      var touchOnly = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+      if (touchOnly) cursorEl.style.display = 'none';
+
       var lh, pt, bufTop;
       var cursorLine = 1, cursorCol = 0;
       var contentLines = 1;
@@ -200,6 +204,7 @@
       }
 
       function centerView() {
+        if (touchOnly) return;
         var vh = window.innerHeight;
         var dh = document.body.scrollHeight;
         var bufTop = getBufTop();
@@ -636,7 +641,7 @@
       function initModal() {
         var m = document.getElementById('modal');
         if (!m) return;
-        if (getCookie('fr4nsyz_hud') === 'seen') {
+        if (touchOnly || getCookie('fr4nsyz_hud') === 'seen') {
           m.classList.add('modal-hidden');
           return;
         }
@@ -712,6 +717,7 @@
 
       var lastKey, ggTimer;
       document.addEventListener('keydown', function(e) {
+        if (touchOnly) return;
         if (e.target.matches('input, textarea, [contenteditable]')) return;
         var modal = document.getElementById('modal');
         if (modal && !modal.classList.contains('modal-hidden')) {
@@ -904,7 +910,7 @@
       var sf = null;
       var programmaticScroll = false;
       window.addEventListener('scroll', function() {
-        if (sf) return;
+        if (touchOnly || sf) return;
         sf = requestAnimationFrame(function() {
           sf = null;
           if (programmaticScroll) { programmaticScroll = false; return; }
