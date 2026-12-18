@@ -1,0 +1,559 @@
+WEBVTT
+
+00:00:00.350 --> 00:00:03.450
+Alright, I wasn't able to talk about this
+in my interview yesterday, unfortunately
+
+00:00:03.450 --> 00:00:08.470
+because we just, quite frankly, didn't
+have time to get to this topic, but I
+
+00:00:08.470 --> 00:00:15.150
+recently made a contribution to Shirudo,
+which is, if you don't know, Shirudo is an
+
+00:00:15.150 --> 00:00:19.390
+eBPF-based security platform, and it's
+basically meant to help create those
+
+00:00:19.390 --> 00:00:25.650
+stopgaps that you want to create so you
+can prevent the exploit paths of CVEs that
+
+00:00:25.650 --> 00:00:28.870
+don't yet have vulnerability patches.
+
+00:00:29.010 --> 00:00:36.670
+So, what I was working on in particular
+was a subset of this project, and it's
+
+00:00:36.670 --> 00:00:42.787
+centered around TPMs, so with how agents
+are moving more towards, like, micro-VM
+
+00:00:42.787 --> 00:00:46.367
+architectures rather than going with
+containerization, I thought it might be a
+
+00:00:46.367 --> 00:00:52.527
+good idea to help improve the micro-VM
+support here, make it faster to load a
+
+00:00:52.527 --> 00:00:58.227
+system running Shirudo on a micro-VM, and
+a step to doing that So, what I did was
+
+00:00:59.007 --> 00:01:03.787
+basically improving the read latency of
+certain operations that we're doing in
+
+00:01:03.787 --> 00:01:05.767
+boot phase so we can actually
+
+00:01:06.647 --> 00:01:12.367
+help set up the things that we need to
+verify the system as a whole later on.
+
+00:01:12.507 --> 00:01:14.247
+So, what does that mean?
+
+00:01:14.247 --> 00:01:18.403
+It means using the TPM
+and doing PCR reads.
+
+00:01:18.403 --> 00:01:23.937
+So, the TPM is the Trusted Platform
+Module, and this is a hardware security
+
+00:01:23.957 --> 00:01:29.277
+component. It's a cryptographic
+coprocessor, which you would use for just
+
+00:01:29.277 --> 00:01:33.277
+doing those different cryptographic
+operations that are required to verify the
+
+00:01:33.277 --> 00:01:37.957
+state of your system. So, the PCRs are the
+platform configuration registers within
+
+00:01:37.957 --> 00:01:44.990
+the TPM, which are the kinds of registers
+that have really unique properties to it.
+
+00:01:44.990 --> 00:01:50.940
+The one that's really interesting is a
+PCR extension, and this is basically the
+
+00:01:50.940 --> 00:01:51.780
+process of
+
+00:01:53.840 --> 00:02:00.140
+computing a new PCR value based off of a
+previous PCR value and a new measurement.
+
+00:02:00.140 --> 00:02:04.200
+So, as I said earlier, the whole point of
+this is that we can verify the state of
+
+00:02:04.200 --> 00:02:08.820
+our system, right? So, if we can create
+some kind of, like, cumulative history
+
+00:02:08.820 --> 00:02:13.320
+that can be represented within a hash,
+for example, that would be really nice.
+
+00:02:13.320 --> 00:02:15.060
+And that's what the PCR allows us to do.
+
+00:02:15.060 --> 00:02:16.840
+We can take a previous
+
+00:02:17.720 --> 00:02:22.580
+hash of, like, a previous, like, PCR
+value, right, and we can concatenate that
+
+00:02:22.580 --> 00:02:27.490
+with a new measurement and then hash that
+concatenated value and then use that as
+
+00:02:27.490 --> 00:02:35.070
+our new PCR value. So, what I was covering
+here was the TPM PCR reads for the SHA-256
+
+00:02:35.070 --> 00:02:39.130
+bank within the TPM, because
+that's what Shirudo uses.
+
+00:02:39.590 --> 00:02:40.610
+So
+
+00:02:41.670 --> 00:02:45.850
+there are a couple things, as I mentioned,
+that happen in the boot phase, so we can
+
+00:02:45.850 --> 00:02:49.290
+actually set up that, set
+up, like, certain things.
+
+00:02:49.290 --> 00:02:52.410
+So, we can verify the
+state of our machine.
+
+00:02:52.457 --> 00:02:54.437
+So, the NVPCR is
+
+00:02:55.197 --> 00:03:01.910
+a sort of, it's a kind of PCR which
+is non-volatile, hence the NV prefix.
+
+00:03:02.150 --> 00:03:08.410
+So, essentially, it can persist across
+boots, but we typically just reset in
+
+00:03:08.410 --> 00:03:09.507
+Shirudo.
+
+00:03:10.533 --> 00:03:16.133
+But, basically, the NVPCR is used by
+Shirudo, so it can keep track of what sort
+
+00:03:16.133 --> 00:03:20.373
+of shields it's created so far,
+and what shields have been loaded.
+
+00:03:20.373 --> 00:03:23.613
+So, what do I mean by shield?
+
+00:03:23.613 --> 00:03:28.413
+So, as I mentioned earlier, the idea is
+to create stopgaps for CVEs that don't yet
+
+00:03:28.413 --> 00:03:34.927
+have patch fixes for. So, for example, if
+we had the Log4Shell vulnerability, the
+
+00:03:34.927 --> 00:03:38.767
+way you would exploit this is if
+you have a certain kind of input.
+
+00:03:38.767 --> 00:03:39.887
+So, if we
+
+00:03:40.667 --> 00:03:46.137
+have an input to the base64 decoder, we
+can cause some kind of corruption, And to
+
+00:03:46.137 --> 00:03:50.077
+plug this exploit path at the very
+beginning, we could just add, perhaps
+
+00:03:50.077 --> 00:03:52.737
+some input validation that we can
+
+00:03:53.857 --> 00:03:56.157
+essentially create what's called a upatch.
+
+00:03:56.617 --> 00:03:59.257
+And this would be in the form of a
+
+00:03:59.977 --> 00:04:04.477
+JVM injection, like, actual bytecode
+injection, when we come across that kind
+
+00:04:04.477 --> 00:04:07.317
+of function at runtime.
+
+00:04:07.317 --> 00:04:08.077
+So
+
+00:04:08.840 --> 00:04:14.943
+this upatch program, we would be loading
+a representation of it into the NVPCR.
+
+00:04:14.943 --> 00:04:18.383
+I mentioned about PCRs, but the
+NVPCR works pretty much the same.
+
+00:04:18.383 --> 00:04:21.063
+So, we have the extension ability of it.
+
+00:04:21.063 --> 00:04:23.603
+So, what we can do is we can take
+a measurement of the new component.
+
+00:04:23.603 --> 00:04:28.390
+So, in this case, the Log4Shell stopgap.
+
+00:04:28.470 --> 00:04:34.590
+And we can take that measurement,
+concatenate with the old NVPCR value, and
+
+00:04:34.590 --> 00:04:37.970
+just create a hash on that, and
+then store it back into the NVPCR.
+
+00:04:37.970 --> 00:04:41.170
+And then, now we have a cumulative
+history of everything up to this point.
+
+00:04:41.363 --> 00:04:48.923
+So, now that we know, generally, how
+Shirudo uses the PCRs and the NVPCR, I
+
+00:04:48.923 --> 00:04:53.083
+think it would be nice to get started with
+explaining what the actual performance
+
+00:04:53.083 --> 00:04:54.063
+improvement I made was.
+
+00:04:54.063 --> 00:04:54.663
+So
+
+00:04:55.603 --> 00:05:00.663
+I noticed that in the original
+implementation of this chain_init command
+
+00:05:00.663 --> 00:05:07.787
+which helps set up that NVPCR, it was
+reading a couple PCRs from TPM, namely PCR
+
+00:05:07.787 --> 00:05:14.087
+9 and PCR 11. PCR 9, usually, like,
+holding the different, like, things
+
+00:05:14.087 --> 00:05:18.827
+regarding initrd, which is the initial
+RAM disk, and that's essentially, like, a
+
+00:05:18.827 --> 00:05:20.727
+temporary file system that we
+
+00:05:21.987 --> 00:05:25.527
+load before actually mounting
+the root file system.
+
+00:05:25.810 --> 00:05:31.550
+And then, PCR 11 is for the UKI, so the
+unified kernel image, and the boot phases
+
+00:05:31.550 --> 00:05:33.650
+that are, I think these
+are provided by SystemD.
+
+00:05:33.650 --> 00:05:37.050
+So, enter initrd and leave initrd.
+
+00:05:37.290 --> 00:05:43.590
+So, these sort of, these sort of PCRs were
+being read into the chain_init command
+
+00:05:43.930 --> 00:05:49.170
+but I noticed that it was actually
+reading both in two separate commands, two
+
+00:05:49.170 --> 00:05:51.330
+separate TPM round trips.
+
+00:05:51.813 --> 00:05:55.593
+But then, I also read more into, like,
+the TPM spec, and I found out that you can
+
+00:05:55.593 --> 00:05:59.093
+actually request up to eight hash digests
+
+00:06:00.073 --> 00:06:04.733
+in that single command, and
+receive those as a response.
+
+00:06:04.953 --> 00:06:10.333
+So, essentially, we could do one round
+trip to the TPM for this sort of case
+
+00:06:10.333 --> 00:06:15.217
+instead of doing two. So, I decided,
+okay, how do we want to do this?
+
+00:06:15.217 --> 00:06:20.177
+So, well, the command actually allows us
+to pass in a bit mask, so what we can do
+
+00:06:20.177 --> 00:06:25.157
+is we can create a bit mask with,
+essentially, like, a 32-bit integer, and
+
+00:06:25.157 --> 00:06:31.837
+then we can select on bits to indicate
+which PCRs we actually want to request
+
+00:06:31.957 --> 00:06:35.497
+from the TPM. So, that's what I did.
+
+00:06:35.497 --> 00:06:41.457
+I implemented a helper, and then I added
+that to the chain_init command, refactored
+
+00:06:41.457 --> 00:06:47.297
+that such that it uses it, and we were
+able to cut down the the number of
+
+00:06:47.297 --> 00:06:53.297
+reads down to one, and the overall
+latency was dropped by approximately half.
+
+00:06:53.317 --> 00:06:57.377
+So, 4.42 ms to 2.22 ms.
+
+00:06:57.377 --> 00:07:00.630
+So, pretty good. And this was measured
+on a software TPM, by the way.
+
+00:07:00.630 --> 00:07:06.390
+A hardware TPM is, I, I'm, from what
+I understand, it would be a lot slower
+
+00:07:06.490 --> 00:07:11.050
+than a software TPM, just purely
+because you know, it's actually going
+
+00:07:11.050 --> 00:07:12.350
+through hardware, it's not simulating it.
+
+00:07:12.350 --> 00:07:17.910
+It's it's doing it all across, like,
+actual buses, and those buses could
+
+00:07:17.910 --> 00:07:20.377
+potentially get slow.
+that was the boot path.
+
+00:07:20.377 --> 00:07:24.707
+Another place that I noticed that I
+could actually use this helper more is
+
+00:07:24.707 --> 00:07:26.267
+in the attestation path.
+
+00:07:26.267 --> 00:07:30.157
+So, as I mentioned earlier, Shirudo's
+really about, like, verifying the state of
+
+00:07:30.157 --> 00:07:37.217
+a machine. so, after the NVPCR is set
+up, the one that the one that Shirudo
+
+00:07:37.217 --> 00:07:42.977
+uses to log its own, like, upatches,
+for example, those shields it has the
+
+00:07:42.977 --> 00:07:46.477
+ability to do an attestation
+of the entire thing.
+
+00:07:46.477 --> 00:07:52.117
+So, we have reading of the NVPCR, and
+we also have a bunch of reads to the
+
+00:07:52.117 --> 00:07:53.510
+regular PCRs in the TPM.
+
+00:07:53.510 --> 00:07:57.397
+NVPCR is also located in the TPM.
+
+00:07:57.397 --> 00:08:02.557
+Basically, I noticed that in the
+attestation, we're reading a lot more PCRs
+
+00:08:02.557 --> 00:08:03.937
+than in the boot path.
+
+00:08:03.937 --> 00:08:10.577
+And, surely enough, it was also
+using the same one read command per
+
+00:08:10.617 --> 00:08:12.417
+PCR. So, quite inefficient.
+
+00:08:12.417 --> 00:08:15.277
+The default was 14 PCR reads.
+
+00:08:15.277 --> 00:08:21.077
+So that was doing 14 round trips,
+whereas we could actually just do two.
+
+00:08:21.077 --> 00:08:23.857
+So, eight in the first
+and six in the second.
+
+00:08:23.857 --> 00:08:27.397
+So, that was something that I
+also implemented the helper with.
+
+00:08:27.397 --> 00:08:30.257
+And we were able to cut down the latency.
+
+00:08:30.257 --> 00:08:34.317
+Down from a 31 milliseconds down to 4.43.
+
+00:08:34.317 --> 00:08:40.457
+So literally bringing it down to the
+original baseline for the read path
+
+00:08:40.457 --> 00:08:42.037
+which was pretty cool.
+
+00:08:42.037 --> 00:08:46.217
+So yeah, that was basically
+what I was implementing.
+
+00:08:46.217 --> 00:08:49.210
+Here, just batching the TPM PCR reads.
+
+00:08:49.210 --> 00:08:54.390
+Because this is, like, a, a, a, a very
+sensitive path to, to be, like, modifying.
+
+00:08:54.390 --> 00:08:58.890
+There were a lot of, like, security
+implications to my modifications that
+
+00:08:58.890 --> 00:09:02.430
+I had to, like, really, really,
+like, reason about in my head.
+
+00:09:02.430 --> 00:09:07.440
+But yeah, honestly, I this is,
+like, by far one of my favorite open
+
+00:09:07.440 --> 00:09:09.700
+source contributions
+that I've done to date.
+
+00:09:09.700 --> 00:09:16.420
+But I do have to give credit to my
+maintainer who who, who actually
+
+00:09:16.420 --> 00:09:26.373
+picked up my two PRs. the merged
+PCR, PCR, the merged PR was 506
+
+00:09:26.373 --> 00:09:30.673
+but included my changes from 458 and 459.
+
+00:09:30.673 --> 00:09:36.093
+The maintainer mainly wanted to add
+things like a a better error handling
+
+00:09:36.093 --> 00:09:39.513
+for well, better handling
+of, like, missing PCRs.
+
+00:09:39.513 --> 00:09:45.913
+Because I, I didn't know at the time
+of implementation that the TPM the, the
+
+00:09:45.913 --> 00:09:51.813
+TPM read command can actually return
+fewer PCRs than we actually requested for.
+
+00:09:52.040 --> 00:09:55.620
+News to me. but apparently that's a
+thing that can happen because of things
+
+00:09:55.620 --> 00:09:58.660
+like it's just a, a small
+communication buffer.
+
+00:09:58.660 --> 00:10:04.360
+So, it, it just, like, tends
+to drop certain PCR requests.
+
+00:10:04.600 --> 00:10:06.840
+So, you need to end up retrying for those.
+
+00:10:06.840 --> 00:10:11.610
+So he ended up adding that
+handling for the missing PCRs.
+
+00:10:11.610 --> 00:10:13.770
+So, huge kudos to him for that.
+
+00:10:13.770 --> 00:10:19.350
+And also did a couple like, formal
+verification in the form of, like
+
+00:10:19.350 --> 00:10:23.970
+CBMC which is, like, formal
+verification for, like, C, C++ programs
+
+00:10:23.970 --> 00:10:28.650
+mainly to, like catch, like,
+undefined behavior or something along
+
+00:10:28.650 --> 00:10:34.667
+those lines. that's pretty much what
+I was up to over, I think this took
+
+00:10:34.667 --> 00:10:38.327
+like, maybe a week just to, like,
+understand the architecture of Shirudo
+
+00:10:38.327 --> 00:10:40.447
+before I could actually
+start implementing this.
+
+00:10:40.447 --> 00:10:43.233
+And I was doing this, like,
+during my day job as well.
+
+00:10:43.233 --> 00:10:46.903
+That was a, a bit of a,
+like, I guess, busy bee time.
+
+00:10:46.903 --> 00:10:48.223
+That's pretty much it.
+
+00:10:48.223 --> 00:10:51.983
+I hope you enjoyed my ramble session.
